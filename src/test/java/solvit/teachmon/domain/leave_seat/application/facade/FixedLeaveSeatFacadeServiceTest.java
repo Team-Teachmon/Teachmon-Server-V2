@@ -380,6 +380,64 @@ class FixedLeaveSeatFacadeServiceTest {
     }
 
     @Test
+    @DisplayName("고정 이석을 일괄 삭제할 수 있다")
+    void shouldDeleteFixedLeaveSeatsInBulk() {
+        // Given: 삭제할 고정 이석들이 모두 존재할 때
+        List<Long> fixedLeaveSeatIds = List.of(1L, 2L, 3L);
+        List<FixedLeaveSeatEntity> fixedLeaveSeats = List.of(
+                mock(FixedLeaveSeatEntity.class),
+                mock(FixedLeaveSeatEntity.class),
+                mock(FixedLeaveSeatEntity.class)
+        );
+
+        given(fixedLeaveSeatRepository.findAllById(fixedLeaveSeatIds)).willReturn(fixedLeaveSeats);
+
+        // When: 고정 이석을 일괄 삭제하면
+        fixedLeaveSeatFacadeService.deleteStaticLeaveSeats(fixedLeaveSeatIds);
+
+        // Then: 조회된 고정 이석들이 모두 삭제된다
+        verify(fixedLeaveSeatRepository, times(1)).findAllById(fixedLeaveSeatIds);
+        verify(fixedLeaveSeatRepository, times(1)).deleteAll(fixedLeaveSeats);
+    }
+
+    @Test
+    @DisplayName("고정 이석 일괄 삭제 시 중복된 ID는 한 번만 처리된다")
+    void shouldIgnoreDuplicateIdsOnBulkDelete() {
+        // Given: 중복된 ID가 포함된 삭제 요청이 있을 때
+        List<Long> fixedLeaveSeatIds = List.of(1L, 1L, 2L);
+        List<Long> distinctIds = List.of(1L, 2L);
+        List<FixedLeaveSeatEntity> fixedLeaveSeats = List.of(
+                mock(FixedLeaveSeatEntity.class),
+                mock(FixedLeaveSeatEntity.class)
+        );
+
+        given(fixedLeaveSeatRepository.findAllById(distinctIds)).willReturn(fixedLeaveSeats);
+
+        // When: 고정 이석을 일괄 삭제하면
+        fixedLeaveSeatFacadeService.deleteStaticLeaveSeats(fixedLeaveSeatIds);
+
+        // Then: 중복이 제거된 ID로 조회 후 삭제된다
+        verify(fixedLeaveSeatRepository, times(1)).findAllById(distinctIds);
+        verify(fixedLeaveSeatRepository, times(1)).deleteAll(fixedLeaveSeats);
+    }
+
+    @Test
+    @DisplayName("고정 이석 일괄 삭제 시 존재하지 않는 ID가 포함되면 예외가 발생하고 아무것도 삭제되지 않는다")
+    void shouldThrowExceptionWhenAnyFixedLeaveSeatNotFoundOnBulkDelete() {
+        // Given: 일부 ID가 존재하지 않을 때
+        List<Long> fixedLeaveSeatIds = List.of(1L, 999L);
+
+        given(fixedLeaveSeatRepository.findAllById(fixedLeaveSeatIds))
+                .willReturn(List.of(mock(FixedLeaveSeatEntity.class)));
+
+        // When & Then: 예외가 발생한다
+        assertThatThrownBy(() -> fixedLeaveSeatFacadeService.deleteStaticLeaveSeats(fixedLeaveSeatIds))
+                .isInstanceOf(FixedLeaveSeatNotFoundException.class);
+
+        verify(fixedLeaveSeatRepository, never()).deleteAll(any());
+    }
+
+    @Test
     @DisplayName("여러 요일과 교시에 대한 고정 이석을 생성할 수 있다")
     void shouldCreateFixedLeaveSeatForDifferentDaysAndPeriods() {
         // Given: 다양한 요일과 교시의 고정 이석 생성 요청이 있을 때

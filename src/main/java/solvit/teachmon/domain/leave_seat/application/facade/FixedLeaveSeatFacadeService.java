@@ -119,6 +119,23 @@ public class FixedLeaveSeatFacadeService {
         fixedLeaveSeatRepository.delete(fixedLeaveSeat);
     }
 
+    @Transactional
+    public void deleteStaticLeaveSeats(List<Long> fixedLeaveSeatIds) {
+        List<Long> distinctIds = fixedLeaveSeatIds.stream()
+                .distinct()
+                .toList();
+
+        List<FixedLeaveSeatEntity> fixedLeaveSeats = fixedLeaveSeatRepository.findAllById(distinctIds);
+
+        // 하나라도 존재하지 않으면 전체 삭제를 진행하지 않음
+        if (fixedLeaveSeats.size() != distinctIds.size()) {
+            throw new FixedLeaveSeatNotFoundException();
+        }
+
+        // 고정 이석 일괄 삭제 (연관된 FixedLeaveSeatStudentEntity 도 함께 삭제됨)
+        fixedLeaveSeatRepository.deleteAll(fixedLeaveSeats);
+    }
+
     private void saveFixedLeaveSeatStudent(FixedLeaveSeatEntity fixedLeaveSeat, List<StudentEntity> students) {
         List<FixedLeaveSeatStudentEntity> leaveSeatStudents = students.stream()
                 .map(student -> FixedLeaveSeatStudentEntity.builder()
