@@ -17,7 +17,10 @@ import java.util.List;
 
 @Getter
 @Entity
-@Table(name = "student_schedule")
+@Table(
+        name = "student_schedule",
+        indexes = @Index(name = "idx_student_schedule_day_period_student", columnList = "day, period, student_id")
+)
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class StudentScheduleEntity extends BaseEntity {
     @ManyToOne(fetch = FetchType.LAZY, optional = false)

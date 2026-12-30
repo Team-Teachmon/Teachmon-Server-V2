@@ -19,7 +19,10 @@ import java.util.List;
 
 @Getter
 @Entity
-@Table(name = "leave_seat")
+@Table(
+        name = "leave_seat",
+        indexes = @Index(name = "idx_leave_seat_day_period_place", columnList = "day, period, place_id")
+)
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class LeaveSeatEntity extends BaseEntity {
     @ManyToOne(fetch = FetchType.LAZY, optional = false)

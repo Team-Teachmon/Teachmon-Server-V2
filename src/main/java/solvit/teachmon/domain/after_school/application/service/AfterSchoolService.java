@@ -38,6 +38,7 @@ import solvit.teachmon.domain.management.student.exception.InvalidStudentInfoExc
 import solvit.teachmon.domain.place.domain.entity.PlaceEntity;
 import solvit.teachmon.domain.place.domain.repository.PlaceRepository;
 import solvit.teachmon.domain.student_schedule.domain.entity.StudentScheduleEntity;
+import solvit.teachmon.domain.student_schedule.domain.entity.schedules.AfterSchoolScheduleEntity;
 import solvit.teachmon.domain.student_schedule.domain.repository.StudentScheduleRepository;
 import solvit.teachmon.domain.student_schedule.domain.entity.ScheduleEntity;
 import solvit.teachmon.domain.student_schedule.domain.repository.ScheduleRepository;
@@ -55,7 +56,9 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 @Slf4j
 @Service
@@ -687,23 +690,13 @@ public class AfterSchoolService {
         // 해당 방과후를 듣는 모든 학생들을 가져와서 보강 스케줄 생성
         List<StudentEntity> afterSchoolStudents = afterSchool.getAfterSchoolStudents().stream()
                 .map(AfterSchoolStudentEntity::getStudent)
+                .distinct()
                 .toList();
 
         log.info("방과후를 듣는 학생 수: {}", afterSchoolStudents.size());
 
-        // N+1 문제 해결: Student Schedule 들을 일괄 생성
-        List<StudentScheduleEntity> reinforcementStudentSchedules = afterSchoolStudents.stream()
-                .map(student -> StudentScheduleEntity.builder()
-                        .student(student)
-                        .day(reinforcementDay)
-                        .period(reinforcementPeriod)
-                        .build())
-                .toList();
-
-        log.info("생성할 StudentSchedule 수: {}", reinforcementStudentSchedules.size());
-        
-        studentScheduleRepository.saveAll(reinforcementStudentSchedules);
-        log.info("StudentSchedule 저장 완료");
+        List<StudentScheduleEntity> reinforcementStudentSchedules =
+                findOrCreateStudentSchedules(afterSchoolStudents, reinforcementDay, reinforcementPeriod);
 
         // N+1 문제 해결: Schedule 들을 일괄 생성
         List<ScheduleEntity> reinforcementSchedules = reinforcementStudentSchedules.stream()
@@ -722,9 +715,47 @@ public class AfterSchoolService {
         log.info("생성할 보강 Schedule 수: {}", reinforcementSchedules.size());
         
         scheduleRepository.saveAll(reinforcementSchedules);
+
+        // 상세 스케줄이 없으면 장소별 조회에서 학생이 누락되므로 함께 생성한다
+        afterSchoolScheduleRepository.saveAll(reinforcementSchedules.stream()
+                .map(schedule -> AfterSchoolScheduleEntity.builder()
+                        .schedule(schedule)
+                        .afterSchool(afterSchool)
+                        .build())
+                .toList());
         log.info("보강 스케줄 저장 완료");
         
         log.info("=== 보강 스케줄 생성 끝 ===");
+    }
+
+    /** 같은 학생/날짜/교시의 StudentSchedule 이 있으면 재사용하고, 없는 학생만 새로 생성한다. */
+    private List<StudentScheduleEntity> findOrCreateStudentSchedules(
+            List<StudentEntity> students,
+            LocalDate day,
+            SchoolPeriod period
+    ) {
+        List<StudentScheduleEntity> existingSchedules =
+                studentScheduleRepository.findAllByStudentsAndDayAndPeriod(students, day, period);
+        Map<Long, StudentScheduleEntity> existingByStudentId = existingSchedules.stream()
+                .collect(Collectors.toMap(
+                        studentSchedule -> studentSchedule.getStudent().getId(),
+                        Function.identity(),
+                        // 이미 중복 저장된 데이터가 있으면 먼저 생성된 것을 사용한다
+                        (a, b) -> a.getId() <= b.getId() ? a : b
+                ));
+
+        List<StudentScheduleEntity> newSchedules = students.stream()
+                .filter(student -> !existingByStudentId.containsKey(student.getId()))
+                .map(student -> StudentScheduleEntity.builder()
+                        .student(student)
+                        .day(day)
+                        .period(period)
+                        .build())
+                .toList();
+        studentScheduleRepository.saveAll(newSchedules);
+        log.info("재사용한 StudentSchedule 수: {}, 생성한 StudentSchedule 수: {}", existingByStudentId.size(), newSchedules.size());
+
+        return Stream.concat(existingByStudentId.values().stream(), newSchedules.stream()).toList();
     }
 
 }

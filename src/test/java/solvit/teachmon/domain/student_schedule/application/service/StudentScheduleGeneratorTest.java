@@ -12,6 +12,7 @@ import org.mockito.quality.Strictness;
 import solvit.teachmon.domain.management.student.domain.entity.StudentEntity;
 import solvit.teachmon.domain.management.student.domain.repository.StudentRepository;
 import solvit.teachmon.domain.student_schedule.domain.entity.StudentScheduleEntity;
+import solvit.teachmon.domain.student_schedule.domain.repository.ScheduleRepository;
 import solvit.teachmon.domain.student_schedule.domain.repository.StudentScheduleRepository;
 import solvit.teachmon.global.enums.SchoolPeriod;
 
@@ -30,6 +31,9 @@ class StudentScheduleGeneratorTest {
 
     @Mock
     private StudentScheduleRepository studentScheduleRepository;
+
+    @Mock
+    private ScheduleRepository scheduleRepository;
 
     @Mock
     private StudentRepository studentRepository;
