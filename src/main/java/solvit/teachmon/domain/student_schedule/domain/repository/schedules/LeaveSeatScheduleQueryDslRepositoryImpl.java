@@ -94,11 +94,11 @@ public class LeaveSeatScheduleQueryDslRepositoryImpl implements LeaveSeatSchedul
                 // 최신 스케줄 조인 (EXIT/AWAY 정보 표시용)
                 .join(scheduleMax).on(
                         scheduleMax.studentSchedule.id.eq(studentSchedule.id)
-                                .and(Expressions.list(scheduleMax.studentSchedule.id, scheduleMax.stackOrder).in(
+                                .and(scheduleMax.stackOrder.eq(
                                         JPAExpressions
-                                                .select(scheduleSub.studentSchedule.id, scheduleSub.stackOrder.max())
+                                                .select(scheduleSub.stackOrder.max())
                                                 .from(scheduleSub)
-                                                .groupBy(scheduleSub.studentSchedule.id)
+                                                .where(scheduleSub.studentSchedule.id.eq(scheduleMax.studentSchedule.id))
                                 ))
                 )
                 .where(
@@ -110,12 +110,14 @@ public class LeaveSeatScheduleQueryDslRepositoryImpl implements LeaveSeatSchedul
                         schedule.id.eq(scheduleMax.id)
                                 .or(
                                         scheduleMax.type.in(ScheduleType.EXIT, ScheduleType.AWAY)
-                                                .and(Expressions.list(schedule.studentSchedule.id, schedule.stackOrder).in(
+                                                .and(schedule.stackOrder.eq(
                                                         JPAExpressions
-                                                                .select(scheduleSub.studentSchedule.id, scheduleSub.stackOrder.max())
+                                                                .select(scheduleSub.stackOrder.max())
                                                                 .from(scheduleSub)
-                                                                .where(scheduleSub.type.notIn(ScheduleType.EXIT, ScheduleType.AWAY))
-                                                                .groupBy(scheduleSub.studentSchedule.id)
+                                                                .where(
+                                                                        scheduleSub.studentSchedule.id.eq(schedule.studentSchedule.id),
+                                                                        scheduleSub.type.notIn(ScheduleType.EXIT, ScheduleType.AWAY)
+                                                                )
                                                 ))
                                 )
                 )

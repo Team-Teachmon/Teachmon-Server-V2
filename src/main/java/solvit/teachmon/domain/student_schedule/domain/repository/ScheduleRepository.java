@@ -33,4 +33,10 @@ public interface ScheduleRepository extends JpaRepository<ScheduleEntity, Long>,
 
     @Query("SELECT s FROM ScheduleEntity s JOIN FETCH s.studentSchedule WHERE s.studentSchedule.day BETWEEN :startDay AND :endDay")
     List<ScheduleEntity> findAllByDateRange(@Param("startDay") LocalDate startDay, @Param("endDay") LocalDate endDay);
+
+    @Query("SELECT s.id FROM ScheduleEntity s WHERE s.studentSchedule.day BETWEEN :startDay AND :endDay")
+    List<Long> findIdsByDateRange(@Param("startDay") LocalDate startDay, @Param("endDay") LocalDate endDay);
+
+    @Query("SELECT s.id FROM ScheduleEntity s WHERE s.studentSchedule.student.id = :studentId")
+    List<Long> findIdsByStudentId(@Param("studentId") Long studentId);
 }

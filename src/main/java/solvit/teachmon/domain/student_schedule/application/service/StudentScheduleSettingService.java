@@ -54,7 +54,7 @@ public class StudentScheduleSettingService {
     /**
      * baseDate부터 그 주 일요일까지의 모든 스케줄(AFTER_SCHOOL, SELF_STUDY, LEAVE_SEAT 등)과
      * 그에 연관된 AfterSchoolScheduleEntity, LeaveSeatScheduleEntity, SelfStudyScheduleEntity 등을 삭제합니다.
-     * CASCADE 설정이 작동하도록 엔티티를 조회한 후 삭제합니다.
+     * 상세 스케줄이 스케줄을 참조하므로 상세 스케줄을 먼저 일괄 삭제합니다.
      * @param baseDate 삭제 시작 날짜
      */
     private void deleteFutureSchedulesByDate(LocalDate baseDate) {
@@ -62,9 +62,9 @@ public class StudentScheduleSettingService {
         // 날짜 범위의 모든 Schedule을 조회
         List<ScheduleEntity> schedulesToDelete = scheduleRepository.findAllByDateRange(baseDate, endDay);
 
-        // 엔티티 기반 삭제로 CASCADE가 작동하도록 함
-        // ScheduleEntity의 CascadeType.REMOVE가 작동하여
-        // LeaveSeatScheduleEntity, AfterSchoolScheduleEntity, SelfStudyScheduleEntity 등이 자동 삭제됨
+        scheduleRepository.deleteDetailsByScheduleIds(
+                schedulesToDelete.stream().map(ScheduleEntity::getId).toList()
+        );
         scheduleRepository.deleteAll(schedulesToDelete);
     }
 }

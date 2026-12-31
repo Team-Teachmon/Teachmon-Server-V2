@@ -1,6 +1,9 @@
 package solvit.teachmon.domain.supervision.domain.repository;
 
 import com.querydsl.core.types.dsl.BooleanExpression;
+import com.querydsl.core.types.dsl.CaseBuilder;
+import com.querydsl.core.types.dsl.Expressions;
+import com.querydsl.core.types.dsl.NumberExpression;
 import com.querydsl.jpa.impl.JPAQueryFactory;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
@@ -15,6 +18,7 @@ import solvit.teachmon.domain.supervision.presentation.dto.response.SupervisionR
 import solvit.teachmon.domain.supervision.presentation.dto.response.SupervisionScheduleResponseDto;
 import solvit.teachmon.domain.user.domain.entity.QTeacherEntity;
 
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -83,26 +87,19 @@ public class SupervisionScheduleQueryDslRepositoryImpl implements SupervisionSch
     @Override
     public List<SupervisionRankResponseDto> findSupervisionRankings(String query, SupervisionSortOrder sortOrder) {
         QTeacherEntity teacher = QTeacherEntity.teacherEntity;
-        QSupervisionScheduleEntity selfStudySchedule = new QSupervisionScheduleEntity("selfStudySchedule");
-        QSupervisionScheduleEntity leaveSeatSchedule = new QSupervisionScheduleEntity("leaveSeatSchedule");
-        QSupervisionScheduleEntity seventhPeriodSchedule = new QSupervisionScheduleEntity("seventhPeriodSchedule");
+        QSupervisionScheduleEntity schedule = QSupervisionScheduleEntity.supervisionScheduleEntity;
 
-        var totalCount = selfStudySchedule.day.countDistinct().add(leaveSeatSchedule.day.countDistinct()).add(seventhPeriodSchedule.day.countDistinct());
-        
+        // 타입별로 따로 조인하면 교사마다 (자습 x 이석 x 7교시) 만큼 행이 늘어나므로,
+        // 한 번만 조인하고 조건부 COUNT(DISTINCT) 로 타입별 감독 일수를 센다.
+        NumberExpression<Long> selfStudyDays = countDistinctDaysOf(schedule, SupervisionType.SELF_STUDY_SUPERVISION);
+        NumberExpression<Long> leaveSeatDays = countDistinctDaysOf(schedule, SupervisionType.LEAVE_SEAT_SUPERVISION);
+        NumberExpression<Long> seventhPeriodDays = countDistinctDaysOf(schedule, SupervisionType.SEVENTH_PERIOD_SUPERVISION);
+        NumberExpression<Long> totalCount = selfStudyDays.add(leaveSeatDays).add(seventhPeriodDays);
+
         var results = queryFactory
-                .select(
-                    teacher.name,
-                    selfStudySchedule.day.countDistinct().coalesce(0L),
-                    leaveSeatSchedule.day.countDistinct().coalesce(0L),
-                    seventhPeriodSchedule.day.countDistinct().coalesce(0L)
-                )
+                .select(teacher.name, selfStudyDays, leaveSeatDays, seventhPeriodDays)
                 .from(teacher)
-                .leftJoin(selfStudySchedule).on(selfStudySchedule.teacher.eq(teacher)
-                    .and(selfStudySchedule.type.eq(SupervisionType.SELF_STUDY_SUPERVISION)))
-                .leftJoin(leaveSeatSchedule).on(leaveSeatSchedule.teacher.eq(teacher)
-                    .and(leaveSeatSchedule.type.eq(SupervisionType.LEAVE_SEAT_SUPERVISION)))
-                .leftJoin(seventhPeriodSchedule).on(seventhPeriodSchedule.teacher.eq(teacher)
-                    .and(seventhPeriodSchedule.type.eq(SupervisionType.SEVENTH_PERIOD_SUPERVISION)))
+                .leftJoin(schedule).on(schedule.teacher.eq(teacher))
                 .where(teacherNameContains(teacher, query))
                 .groupBy(teacher.id, teacher.name)
                 .orderBy(sortOrder == SupervisionSortOrder.DESC ? 
@@ -134,6 +131,14 @@ public class SupervisionScheduleQueryDslRepositoryImpl implements SupervisionSch
         return rankList;
     }
     
+    private NumberExpression<Long> countDistinctDaysOf(QSupervisionScheduleEntity schedule, SupervisionType type) {
+        // 해당 타입이 아니면 NULL 이 되어 집계에서 제외된다
+        return new CaseBuilder()
+                .when(schedule.type.eq(type)).then(schedule.day)
+                .otherwise(Expressions.nullExpression(LocalDate.class))
+                .countDistinct();
+    }
+
     private BooleanExpression teacherNameContains(QTeacherEntity teacher, String query) {
         return query != null && !query.isBlank() 
                 ? teacher.name.containsIgnoreCase(query) 
