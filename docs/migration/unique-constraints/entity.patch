@@ -1,0 +1,31 @@
+--- a/src/main/java/solvit/teachmon/domain/student_schedule/domain/entity/StudentScheduleEntity.java
++++ b/src/main/java/solvit/teachmon/domain/student_schedule/domain/entity/StudentScheduleEntity.java
+@@ -19,7 +19,10 @@
+ @Entity
+ @Table(
+         name = "student_schedule",
+-        indexes = @Index(name = "idx_student_schedule_day_period_student", columnList = "day, period, student_id")
++        uniqueConstraints = @UniqueConstraint(
++                name = "uk_student_schedule_day_period_student",
++                columnNames = {"day", "period", "student_id"}
++        )
+ )
+ @NoArgsConstructor(access = AccessLevel.PROTECTED)
+ public class StudentScheduleEntity extends BaseEntity {
+--- a/src/main/java/solvit/teachmon/domain/leave_seat/domain/entity/LeaveSeatStudentEntity.java
++++ b/src/main/java/solvit/teachmon/domain/leave_seat/domain/entity/LeaveSeatStudentEntity.java
+@@ -12,7 +12,13 @@
+ 
+ @Getter
+ @Entity
+-@Table(name = "leave_seat_student")
++@Table(
++        name = "leave_seat_student",
++        uniqueConstraints = @UniqueConstraint(
++                name = "uk_leave_seat_student_leave_seat_student",
++                columnNames = {"leave_seat_id", "student_id"}
++        )
++)
+ @NoArgsConstructor(access = AccessLevel.PROTECTED)
+ public class LeaveSeatStudentEntity extends BaseEntity {
+     @ManyToOne(fetch = FetchType.LAZY, optional = false)

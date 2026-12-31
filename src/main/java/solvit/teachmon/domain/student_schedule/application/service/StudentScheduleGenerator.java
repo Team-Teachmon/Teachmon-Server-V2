@@ -5,6 +5,7 @@ import org.springframework.stereotype.Service;
 import solvit.teachmon.domain.management.student.domain.entity.StudentEntity;
 import solvit.teachmon.domain.management.student.domain.repository.StudentRepository;
 import solvit.teachmon.domain.student_schedule.domain.entity.StudentScheduleEntity;
+import solvit.teachmon.domain.student_schedule.domain.repository.ScheduleRepository;
 import solvit.teachmon.domain.student_schedule.domain.repository.StudentScheduleRepository;
 import solvit.teachmon.global.enums.SchoolPeriod;
 import solvit.teachmon.global.enums.WeekDay;
@@ -18,6 +19,7 @@ import java.util.List;
 @RequiredArgsConstructor
 public class StudentScheduleGenerator {
     private final StudentScheduleRepository studentScheduleRepository;
+    private final ScheduleRepository scheduleRepository;
     private final StudentRepository studentRepository;
 
     /**
@@ -95,7 +97,13 @@ public class StudentScheduleGenerator {
     public void deleteFutureStudentSchedules(LocalDate baseDate) {
         LocalDate endDay = baseDate.with(DayOfWeek.SUNDAY);
 
+        // 상세 스케줄은 스케줄을 참조하므로 먼저 삭제한다 (스케줄은 학생 스케줄의 CASCADE 로 삭제됨)
+        scheduleRepository.deleteDetailsByScheduleIds(scheduleRepository.findIdsByDateRange(baseDate, endDay));
+
         List<StudentScheduleEntity> oldSchedules = studentScheduleRepository.findAllByDayBetween(baseDate, endDay);
         studentScheduleRepository.deleteAll(oldSchedules);
+        // Hibernate 는 flush 시 INSERT 를 DELETE 보다 먼저 실행한다.
+        // 이어서 같은 (day, period, student) 로 다시 생성하므로 삭제를 먼저 DB 에 반영한다.
+        studentScheduleRepository.flush();
     }
 }

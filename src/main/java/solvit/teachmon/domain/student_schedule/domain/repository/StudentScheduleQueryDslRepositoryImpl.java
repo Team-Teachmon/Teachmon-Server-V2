@@ -39,21 +39,20 @@ public class StudentScheduleQueryDslRepositoryImpl implements StudentScheduleQue
         QScheduleEntity schedule = QScheduleEntity.scheduleEntity;
         QScheduleEntity scheduleSub = new QScheduleEntity("scheduleSub");
 
-        // 최적화: 상관 서브쿼리를 비상관 서브쿼리로 변경
-        // 복합키 (student_schedule_id, stack_order)를 IN 절로 조회
-        // 이렇게 하면 서브쿼리가 한 번만 실행됨
+        // 최신 스케줄은 상관 서브쿼리로 조회한다.
+        // 비상관 GROUP BY 서브쿼리는 schedule 테이블 전체를 집계하지만,
+        // 상관 서브쿼리는 조회 대상 학생 스케줄의 행만 student_schedule_id 인덱스로 읽는다.
         return queryFactory
                 .from(student)
                 .leftJoin(studentSchedule).on(studentSchedule.student.id.eq(student.id))
                 .leftJoin(schedule).on(
                         studentSchedule.id.eq(schedule.studentSchedule.id)
                         // stack_order 가 가장 높은 스케줄 가져오기
-                        // 복합키 IN 절 사용으로 성능 최적화
-                        .and(Expressions.list(schedule.studentSchedule.id, schedule.stackOrder).in(
+                        .and(schedule.stackOrder.eq(
                                 JPAExpressions
-                                        .select(scheduleSub.studentSchedule.id, scheduleSub.stackOrder.max())
+                                        .select(scheduleSub.stackOrder.max())
                                         .from(scheduleSub)
-                                        .groupBy(scheduleSub.studentSchedule.id)
+                                        .where(scheduleSub.studentSchedule.id.eq(schedule.studentSchedule.id))
                         ))
                 )
                 .where(
@@ -87,19 +86,17 @@ public class StudentScheduleQueryDslRepositoryImpl implements StudentScheduleQue
         QScheduleEntity schedule = QScheduleEntity.scheduleEntity;
         QScheduleEntity scheduleSub = new QScheduleEntity("scheduleSub");
 
-        // 최적화: 상관 서브쿼리를 비상관 서브쿼리로 변경
         return queryFactory
                 .from(student)
                 .leftJoin(studentSchedule).on(studentSchedule.student.id.eq(student.id))
                 .leftJoin(schedule).on(
                         studentSchedule.id.eq(schedule.studentSchedule.id)
                                 // stack_order 가 가장 높은 스케줄 가져오기
-                                // 복합키 IN 절 사용으로 성능 최적화
-                                .and(Expressions.list(schedule.studentSchedule.id, schedule.stackOrder).in(
+                                .and(schedule.stackOrder.eq(
                                         JPAExpressions
-                                                .select(scheduleSub.studentSchedule.id, scheduleSub.stackOrder.max())
+                                                .select(scheduleSub.stackOrder.max())
                                                 .from(scheduleSub)
-                                                .groupBy(scheduleSub.studentSchedule.id)
+                                                .where(scheduleSub.studentSchedule.id.eq(schedule.studentSchedule.id))
                                 ))
                 )
                 .where(
@@ -125,18 +122,16 @@ public class StudentScheduleQueryDslRepositoryImpl implements StudentScheduleQue
         QStudentScheduleEntity studentSchedule = QStudentScheduleEntity.studentScheduleEntity;
         QScheduleEntity scheduleSub = new QScheduleEntity("scheduleSub");
 
-        // 최적화: 상관 서브쿼리를 비상관 서브쿼리로 변경
         return queryFactory
                 .from(studentSchedule)
                 .join(schedule).on(
                         studentSchedule.id.eq(schedule.studentSchedule.id)
                                 // stack_order 가 가장 높은 스케줄 가져오기
-                                // 복합키 IN 절 사용으로 성능 최적화
-                                .and(Expressions.list(schedule.studentSchedule.id, schedule.stackOrder).in(
+                                .and(schedule.stackOrder.eq(
                                         JPAExpressions
-                                                .select(scheduleSub.studentSchedule.id, scheduleSub.stackOrder.max())
+                                                .select(scheduleSub.stackOrder.max())
                                                 .from(scheduleSub)
-                                                .groupBy(scheduleSub.studentSchedule.id)
+                                                .where(scheduleSub.studentSchedule.id.eq(schedule.studentSchedule.id))
                                 ))
                 )
                 .where(
@@ -197,12 +192,11 @@ public class StudentScheduleQueryDslRepositoryImpl implements StudentScheduleQue
                                 .and(
                                         // 케이스 1: 최신 스케줄이 placeScheduleType에 포함되는 경우
                                         schedule.type.in(types)
-                                                .and(Expressions.list(schedule.studentSchedule.id, schedule.stackOrder).in(
+                                                .and(schedule.stackOrder.eq(
                                                         JPAExpressions
-                                                                .select(scheduleSub.studentSchedule.id, scheduleSub.stackOrder.max())
+                                                                .select(scheduleSub.stackOrder.max())
                                                                 .from(scheduleSub)
-                                                                .where(scheduleSub.studentSchedule.id.eq(studentSchedule.id))
-                                                                .groupBy(scheduleSub.studentSchedule.id)
+                                                                .where(scheduleSub.studentSchedule.id.eq(schedule.studentSchedule.id))
                                                 ))
                                         // 케이스 2: 최신 스케줄이 EXIT/AWAY이고,
                                         //          현재 스케줄이 placeScheduleType에 포함되며,

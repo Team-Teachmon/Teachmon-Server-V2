@@ -93,11 +93,11 @@ public class SelfStudyScheduleQueryDslRepositoryImpl implements SelfStudySchedul
                 // 최신 스케줄 조인 (EXIT/AWAY 정보 표시용)
                 .join(scheduleMax).on(
                         scheduleMax.studentSchedule.id.eq(studentSchedule.id)
-                                .and(Expressions.list(scheduleMax.studentSchedule.id, scheduleMax.stackOrder).in(
+                                .and(scheduleMax.stackOrder.eq(
                                         JPAExpressions
-                                                .select(scheduleSub.studentSchedule.id, scheduleSub.stackOrder.max())
+                                                .select(scheduleSub.stackOrder.max())
                                                 .from(scheduleSub)
-                                                .groupBy(scheduleSub.studentSchedule.id)
+                                                .where(scheduleSub.studentSchedule.id.eq(scheduleMax.studentSchedule.id))
                                 ))
                 )
                 .where(

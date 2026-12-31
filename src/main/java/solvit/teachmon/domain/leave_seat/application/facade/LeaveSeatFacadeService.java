@@ -79,7 +79,11 @@ public class LeaveSeatFacadeService {
 
     // LeaveSeatStudent 저장 메서드
     private void saveLeaveSeatStudent(LeaveSeatEntity leaveSeat, List<StudentEntity> students) {
+        // 기존 이석에 합쳐지는 경우 이미 등록된 학생은 중복 저장하지 않는다
+        List<Long> registeredStudentIds = leaveSeatStudentRepository.findStudentIdsByLeaveSeat(leaveSeat);
+
         List<LeaveSeatStudentEntity> leaveSeatStudents = students.stream()
+                .filter(student -> !registeredStudentIds.contains(student.getId()))
                 .map(student -> LeaveSeatStudentEntity.builder()
                         .leaveSeat(leaveSeat)
                         .student(student)
